@@ -1,4 +1,4 @@
-
+import fs from 'fs';
 import { phoneOf } from '../src/libraries/lid.js';
 
 const handler = async (m, { conn, text, args, usedPrefix, command }) => {
@@ -10,24 +10,30 @@ const handler = async (m, { conn, text, args, usedPrefix, command }) => {
   const why = `${tradutor.texto1[0]} ${usedPrefix + command}* @${m.sender.split('@')[0]}\n*◉ ${usedPrefix + command}* ${m.sender.split('@')[0]}\n*◉ ${usedPrefix + command}* <responder>`;
   const who = (await m.mentionedJid)[0] || (m.quoted ? await m?.quoted?.sender : text ? text.replace(/[^0-9]/g, '') + '@s.whatsapp.net' : false);
   if (!who) return conn.reply(m.chat, why, m, {mentions: [m.sender]});
-  // global.owner guarda números pelados (config.js): normalizar el JID a
-  // número antes de guardar/comparar. Se resuelve el LID a teléfono con la
-  // caché (conn.resolveUser) y se quita el sufijo :N (decodeJid) y el dominio.
-  // Sin esto se guardaba el JID completo y delowner nunca encontraba nada.
+
   const toOwnerNumber = (jid) => {
     const resolved = conn.resolveUser?.(jid)?.jid || conn.decodeJid?.(jid) || jid;
     return phoneOf(resolved);
   };
+
+  // Owner principal: el primero de global.owner (config.js), el que sale en el menú
+  const ownerPrincipal = phoneOf(global.owner[0]?.[0]);
+
   switch (command) {
-    case 'addowner':
+    case 'addowner': {
       const nuevoNumero = toOwnerNumber(who);
+      if (global.owner.some(owner => phoneOf(owner[0]) === nuevoNumero)) {
+        return conn.reply(m.chat, '⚠️ Ese número ya es owner', m);
+      }
       global.owner.push([nuevoNumero]);
       await conn.reply(m.chat, tradutor.texto2, m);
       break;
-    case 'delowner':
+    }
+    case 'delowner': {
       const numeroAEliminar = toOwnerNumber(who);
-      // Comparar por número pelado (también normaliza entradas viejas
-      // guardadas como JID completo por el bug anterior).
+      if (numeroAEliminar === ownerPrincipal) {
+        return conn.reply(m.chat, '🚫 No se le puede quitar owner al owner principal', m);
+      }
       const index = global.owner.findIndex(owner => phoneOf(owner[0]) === numeroAEliminar);
       if (index !== -1) {
         global.owner.splice(index, 1);
@@ -36,6 +42,7 @@ const handler = async (m, { conn, text, args, usedPrefix, command }) => {
         await conn.reply(m.chat, tradutor.texto4, m);
       }
       break;
+    }
   }
 };
 handler.command = /^(addowner|delowner)$/i;
