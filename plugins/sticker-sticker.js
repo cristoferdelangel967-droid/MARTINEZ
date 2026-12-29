@@ -13,7 +13,8 @@ const handler = async (m, {conn, args, isAdmin, isOwner}) => {
   const _translate = JSON.parse(fs.readFileSync(`./src/languages/${idioma}.json`))
   const tradutor = _translate.plugins.sticker_sticker
 
-  let texto = (m.text || '').replace(/^(s|sticker|stik|sgif)\s*/i, '').trim()
+  // Quita el comando con o sin prefijo: s, .s, !s, #s, /s, .sticker...
+  let texto = (m.text || '').replace(/^[.!#\/]?(s|sticker|stik|sgif)(\s+|$)/i, '').trim()
   let argsManual = texto ? texto.split(/\s+/) : (args || [])
 
   let stiker = false;
@@ -24,7 +25,7 @@ const handler = async (m, {conn, args, isAdmin, isOwner}) => {
 
     if (/webp|image|video/g.test(mime)) {
       let img = await q.download?.();
-      if (!img) throw `Responde a una imagen o video con *s*`;
+      if (!img) throw `Responde a una imagen o video con *s* o *.s*`;
 
       if (/image|webp/g.test(mime)) {
         try {
@@ -56,20 +57,21 @@ const handler = async (m, {conn, args, isAdmin, isOwner}) => {
       }
     } else if (argsManual[0]) {
       if (isUrl(argsManual[0])) stiker = await sticker(false, argsManual[0], global.packname, global.author, ["✨"], metadata);
-      else return m.reply(`Responde a una imagen/video con *s* o pon un link\nEjemplo: *s https://telegra.ph/file/0dc687c61410765e98de2.jpg*`);
+      else return m.reply(`Responde a una imagen/video con *s* o *.s*, o pon un link\nEjemplo: *.s https://telegra.ph/file/0dc687c61410765e98de2.jpg*`);
     }
   } catch (e) {
     console.error(e);
     if (!stiker) stiker = e;
   } finally {
     if (stiker) conn.sendFile(m.chat, stiker, 'sticker.webp', '', m);
-    else return m.reply(`Responde a una imagen o video con *s*`);
+    else return m.reply(`Responde a una imagen o video con *s* o *.s*`);
   }
 };
 
 handler.help = ['s'];
 handler.tags = ['sticker'];
-handler.customPrefix = /^(s|sticker|stik|sgif)(\s+|$)/i;
+// Prefijo opcional: responde a s, .s, !s, #s, /s (y sticker, stik, sgif igual)
+handler.customPrefix = /^[.!#\/]?(s|sticker|stik|sgif)(\s+|$)/i;
 handler.command = new RegExp;
 
 export default handler;
